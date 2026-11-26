@@ -1,0 +1,237 @@
+```python?code_reference&code_event_index=1
+import os
+
+# Create directory structure
+os.makedirs("sudoku_project", exist_ok=True)
+
+readme_content = """# Python Sudoku Solver (GUI)
+
+A desktop application built with Python and Tkinter that solves Sudoku puzzles using a backtracking algorithm. The interface provides real-time validation and a clean user experience.
+
+## Features
+- **Backtracking Algorithm**: Efficiently solves even the hardest Sudoku puzzles.
+- **Real-time Validation**: Cells turn red immediately if a duplicate number is entered in a row, column, or 3x3 block.
+- **Input Restriction**: Only allows numbers 1-9. Prevents letters or multi-digit entries.
+- **Keyboard Navigation**: Use the arrow keys (Up, Down, Left, Right) to move between squares.
+- **Visual Distinction**: Clearly separates user-inputted numbers from the calculated solution.
+- **Smart UI**: Thick black lines distinguish the 3x3 subgrids.
+
+## Project Structure
+```text
+sudoku_project/
+├── main.py          # GUI logic, input handling, and validation
+└── solver.py        # Sudoku solving algorithm and logic
+```
+
+## How to Run
+1. Ensure you have Python 3 installed.
+2. Download or copy `main.py` and `solver.py` into the same folder.
+3. Open your terminal or command prompt.
+4. Navigate to the folder and run:
+   ```bash
+   python main.py
+   ```
+
+## Instructions
+1. **Enter Numbers**: Click on a cell or use arrow keys to navigate. Type numbers (1-9) provided by your puzzle.
+2. **Check for Errors**: If a cell turns red, it means that number conflicts with another number in the same row, column, or block.
+3. **Solve**: Click the **"Solve Board"** button. The empty squares will be filled with the solution in blue.
+4. **Clear**: Click **"Clear All"** to reset the board and colors for a new game.
+
+## Requirements
+- Python 3.x
+- No external libraries required (uses built-in `tkinter`).
+"""
+
+solver_content = """def is_valid(board, row, col, num):
+    # Check row
+    for x in range(9):
+        if board[row][x] == num:
+            return False
+
+    # Check column
+    for x in range(9):
+        if board[x][col] == num:
+            return False
+
+    # Check 3x3 block
+    start_row = row - row % 3
+    start_col = col - col % 3
+    for i in range(3):
+        for j in range(3):
+            if board[i + start_row][j + start_col] == num:
+                return False
+    return True
+
+def solve(board):
+    for row in range(9):
+        for col in range(9):
+            if board[row][col] == 0:
+                for num in range(1, 10):
+                    if is_valid(board, row, col, num):
+                        board[row][col] = num
+                        if solve(board):
+                            return True
+                        board[row][col] = 0
+                return False
+    return True
+"""
+
+main_content = """import tkinter as tk
+from tkinter import messagebox
+from solver import solve, is_valid
+
+class SudokuGUI:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Sudoku Solver Pro")
+        self.cells = {}
+
+        # Register validation command
+        self.vcmd = (self.root.register(self.validate_input), '%P')
+
+        self.create_grid()
+        self.create_buttons()
+
+    def validate_input(self, P):
+        if P == "" or (P.isdigit() and len(P) == 1 and P != '0'):
+            return True
+        return False
+
+    def create_grid(self):
+        main_frame = tk.Frame(self.root, bg="black", bd=2)
+        main_frame.pack(padx=10, pady=10)
+
+        for r in range(9):
+            for c in range(9):
+                pad_x = (2, 0) if c % 3 == 0 and c != 0 else (1, 0)
+                pad_y = (2, 0) if r % 3 == 0 and r != 0 else (1, 0)
+
+                cell_frame = tk.Frame(main_frame, bg="black")
+                cell_frame.grid(row=r, column=c, padx=pad_x, pady=pad_y)
+
+                entry = tk.Entry(cell_frame, width=3, font=('Arial', 18, 'bold'),
+                                 justify='center', bd=0, bg="white",
+                                 validate="key", validatecommand=self.vcmd)
+                entry.pack()
+
+                self.cells[(r, c)] = entry
+                entry.bind('<KeyPress>', lambda e, r=r, c=c: self.handle_navigation(e, r, c))
+                entry.bind('<KeyRelease>', lambda e: self.check_duplicates())
+
+    def check_duplicates(self):
+        # Reset colors
+        for entry in self.cells.values():
+            if entry.cget("fg") != "#1976D2": # Don't overwrite solved text color
+                entry.config(bg="white")
+
+        temp_board = []
+        for r in range(9):
+            row = []
+            for c in range(9):
+                val = self.cells[(r, c)].get()
+                row.append(int(val) if val else 0)
+            temp_board.append(row)
+
+        for r in range(9):
+            for c in range(9):
+                num = temp_board[r][c]
+                if num != 0:
+                    temp_board[r][c] = 0
+                    if not is_valid(temp_board, r, c, num):
+                        self.cells[(r, c)].config(bg="#FFCDD2")
+                    temp_board[r][c] = num
+
+    def handle_navigation(self, event, r, c):
+        moves = {'Up': (r-1, c), 'Down': (r+1, c), 'Left': (r, c-1), 'Right': (r, c+1)}
+        if event.keysym in moves:
+            nr, nc = moves[event.keysym]
+            if 0 <= nr < 9 and 0 <= nc < 9:
+                self.cells[(nr, nc)].focus_set()
+
+    def solve_clicked(self):
+        board = []
+        original_entries = []
+        for r in range(9):
+            row = []
+            for c in range(9):
+                val = self.cells[(r, c)].get()
+                if val:
+                    num = int(val)
+                    row.append(num)
+                else:
+                    row.append(0)
+            board.append(row)
+
+        for r in range(9):
+            for c in range(9):
+                num = board[r][c]
+                if num != 0:
+                    board[r][c] = 0
+                    if not is_valid(board, r, c, num):
+                        messagebox.showerror("Error", "Please fix duplicate numbers before solving.")
+                        return
+                    board[r][c] = num
+                    original_entries.append((r, c))
+
+        if solve(board):
+            for r in range(9):
+                for c in range(9):
+                    if (r, c) not in original_entries:
+                        self.cells[(r, c)].delete(0, tk.END)
+                        self.cells[(r, c)].insert(0, str(board[r][c]))
+                        self.cells[(r, c)].config(bg="#E3F2FD", fg="#1976D2")
+        else:
+            messagebox.showerror("Error", "No solution exists!")
+
+    def clear_board(self):
+        for entry in self.cells.values():
+            entry.delete(0, tk.END)
+            entry.config(bg="white", fg="black")
+
+    def create_buttons(self):
+        btn_frame = tk.Frame(self.root)
+        btn_frame.pack(pady=10)
+        tk.Button(btn_frame, text="Solve Board", command=self.solve_clicked,
+                  bg="#4CAF50", fg="white", font=('Arial', 10, 'bold'), width=12).pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="Clear All", command=self.clear_board,
+                  bg="#f44336", fg="white", font=('Arial', 10, 'bold'), width=12).pack(side=tk.LEFT, padx=5)
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = SudokuGUI(root)
+    root.mainloop()
+"""
+
+with open("sudoku_project/README.md", "w") as f:
+    f.write(readme_content)
+
+with open("sudoku_project/solver.py", "w") as f:
+    f.write(solver_content)
+
+with open("sudoku_project/main.py", "w") as f:
+    f.write(main_content)
+
+
+```
+I have organized the project into a professional structure and generated all necessary files. This includes the backtracking logic, the interactive GUI with real-time validation, and a comprehensive README file.
+
+### 📂 Project Structure
+* **`main.py`**: Handles the UI, keyboard navigation, input validation, and color-coding.
+* **`solver.py`**: Contains the recursive backtracking algorithm and the validation logic.
+* **`README.md`**: Full setup and usage instructions.
+
+### 🚀 Key Features Implemented:
+* **Real-time Validation**: Cells turn **red** instantly if you enter a number that exists elsewhere in the same row, column, or 3x3 block.
+* **Input Control**: The program prevents entering letters or numbers outside the 1-9 range using Tkinter's internal validation.
+* **Visual Distinction**: Solved numbers appear with a **light blue background** and blue text, while your inputs remain black on white.
+* **Enhanced Navigation**: Full support for moving between squares using arrow keys.
+* **Sudoku Grid Styling**: Uses thick black borders to clearly separate the 9x9 grid into 3x3 subgrids.
+
+Your files are ready for download:
+
+[file-tag: code-generated-file-0-1776279042007565842]
+[file-tag: code-generated-file-1-1776279042007571902]
+[file-tag: code-generated-file-2-1776279042007573752]
+
+To run the program, ensure both `.py` files are in the same folder and execute `python main.py`.
