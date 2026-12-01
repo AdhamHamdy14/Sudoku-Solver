@@ -6,7 +6,8 @@ from solver import (
     solve_csp,
     generate_puzzle,
     is_valid,
-    validate_initial_board
+    validate_initial_board,
+    get_smart_hint
 )
 
 
@@ -71,7 +72,7 @@ class SudokuGUI:
                 entry = tk.Entry(
                     cell_frame, font=('Arial', 18, 'bold'),
                     justify='center', bd=0, bg="white", fg="black",
-                    disabledbackground="#F5F5F5", disabledforeground="black",
+                    disabledbackground="#D6D6D6", disabledforeground="#111111",
                     validate="key", validatecommand=self.vcmd
                 )
                 entry.pack(fill=tk.BOTH, expand=True)
@@ -128,7 +129,7 @@ class SudokuGUI:
                 if val != 0:
                     entry = self.cells[(r, c)]
                     entry.insert(0, str(val))
-                    entry.config(state="disabled")
+                    entry.config(state="disabled", disabledbackground="#D6D6D6", disabledforeground="#111111")
                     self.initial_cells.add((r, c))
 
         self.stats_label.config(text=f"Loaded {difficulty} puzzle. Play or click Solve.")
@@ -184,7 +185,7 @@ class SudokuGUI:
 
         self.initial_cells.update(given_positions)
         for pos in self.initial_cells:
-            self.cells[pos].config(state="disabled")
+            self.cells[pos].config(state="disabled", disabledbackground="#D6D6D6", disabledforeground="#111111")
 
         start_time = time.perf_counter()
         solved_board, steps_log, pure_ac3 = solve_csp(board, record_steps=True)
@@ -262,6 +263,38 @@ class SudokuGUI:
             entry.config(validate="key")
         self.stats_label.config(text="Status: Cleared")
 
+    def give_hint(self):
+        if self.is_animating:
+            return
+
+        board = self.get_board_matrix()
+        cell, val, err = get_smart_hint(board)
+
+        if cell is None:
+            messagebox.showinfo("Hint", err)
+            return
+
+        r, c = cell
+        entry = self.cells[(r, c)]
+        entry.config(state="normal", validate="none")
+        entry.delete(0, tk.END)
+        entry.insert(0, str(val))
+        entry.config(bg="#C8E6C9", fg="#2E7D32", font=('Arial', 18, 'bold'), validate="key")
+        entry.focus_set()
+
+        self.log_message(f"[Hint - MRV] Revealed cell ({r}, {c}) = {val}")
+        self.stats_label.config(text=f"Hint: Cell ({r}, {c}) set to {val}")
+        self.check_duplicates()
+
+        self.initial_cells.add((r, c))
+        entry.config(
+            state="disabled",
+            disabledbackground="#C8E6C9",
+            disabledforeground="#1B5E20",
+            font=('Arial', 18, 'bold'),
+            validate="key"
+        )
+
     def create_bottom_buttons(self):
         btn_frame = tk.Frame(self.root)
         btn_frame.pack(pady=10)
@@ -274,6 +307,11 @@ class SudokuGUI:
         tk.Button(
             btn_frame, text="Clear All", command=self.clear_board,
             bg="#f44336", fg="white", font=('Arial', 10, 'bold'), width=14
+        ).pack(side=tk.LEFT, padx=5)
+
+        tk.Button(
+            btn_frame, text="Hint (MRV)", command=self.give_hint,
+            bg="#FF9800", fg="white", font=('Arial', 10, 'bold'), width=12
         ).pack(side=tk.LEFT, padx=5)
 
 

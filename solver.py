@@ -244,3 +244,31 @@ def generate_puzzle(difficulty="Easy"):
         board[r][c] = 0
 
     return board
+
+
+def get_smart_hint(board):
+    """
+    Finds the best next cell to reveal using MRV heuristic on current AC-3 domains,
+    and returns ((row, col), correct_value) from the valid CSP solution.
+    """
+    ok, error_msg, _ = validate_initial_board(board)
+    if not ok:
+        return None, None, error_msg
+
+    # Solve in background without recording animation steps
+    solved_board, _, _ = solve_csp(board, record_steps=False)
+    if solved_board is None:
+        return None, None, "No valid solution exists from the current board state."
+
+    # Run AC-3 on current board to find the most constrained empty cell (MRV)
+    current_domains = initialize_domains(board)
+    ac3(current_domains)
+
+    empty_cells = [(r, c) for r in range(9) for c in range(9) if board[r][c] == 0]
+    if not empty_cells:
+        return None, None, "Board is already complete!"
+
+    # Pick the empty cell with the smallest remaining domain (MRV)
+    best_cell = min(empty_cells, key=lambda pos: len(current_domains[pos]))
+    r, c = best_cell
+    return best_cell, solved_board[r][c], ""
