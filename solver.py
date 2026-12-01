@@ -73,6 +73,8 @@ def validate_initial_board(board):
         for c in range(9):
             num = board[r][c]
             if num != 0:
+                # Temporarily set board[r][c] = 0 so that the cell doesn't compare
+                # itself with itself, and then we restore the original number.
                 board[r][c] = 0
                 if not is_valid(board, r, c, num):
                     board[r][c] = num

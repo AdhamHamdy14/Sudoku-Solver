@@ -1,13 +1,13 @@
 import time
 import tkinter as tk
 from tkinter import messagebox, ttk
+
 from solver import (
-    solve_backtracking,
-    solve_csp,
     generate_puzzle,
+    get_smart_hint,
     is_valid,
+    solve_csp,
     validate_initial_board,
-    get_smart_hint
 )
 
 
@@ -26,9 +26,7 @@ class SudokuGUI:
         self.create_bottom_buttons()
 
     def validate_input(self, P):
-        if P == "" or (P.isdigit() and len(P) == 1 and P != '0'):
-            return True
-        return False
+        return bool(P == "" or P.isdigit() and len(P) == 1 and P != '0')
 
     def create_top_controls(self):
         top_frame = tk.Frame(self.root)
